@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Text Diff - My Utils</title>
+  <link rel="stylesheet" href="../../css/style.css">
+</head>
+<body>
+  <div class="container">
+    <h1 class="page-title">Text Diff</h1>
+    <p class="page-description">2つのテキストを比較して差分を表示します</p>
+
+    <div class="tool-container">
+      <div class="split-pane">
+        <div class="pane">
+          <label class="pane-header">テキスト 1 (元のテキスト)</label>
+          <textarea id="text1" class="form-textarea" placeholder="ここに元のテキストを入力..."></textarea>
+        </div>
+        <div class="pane">
+          <label class="pane-header">テキスト 2 (変更後のテキスト)</label>
+          <textarea id="text2" class="form-textarea" placeholder="ここに変更後のテキストを入力..."></textarea>
+        </div>
+      </div>
+
+      <div class="btn-group mt-1">
+        <button id="compare-btn" class="btn btn-primary">比較する</button>
+        <button id="clear-btn" class="btn btn-secondary">クリア</button>
+        <button id="swap-btn" class="btn btn-secondary">入れ替え</button>
+      </div>
+
+      <div id="result-section" class="mt-2 hidden">
+        <h3 class="mb-1">差分結果</h3>
+        <div class="inline-form mb-1">
+          <div class="form-group">
+            <label class="checkbox-label">
+              <input type="checkbox" id="char-mode">
+              文字単位で比較
+            </label>
+          </div>
+        </div>
+        <div id="diff-output" class="diff-output"></div>
+        <div id="stats" class="image-info mt-1"></div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <p>My Utils - Personal Web Tools</p>
+  </footer>
+
+  <script src="../../js/common.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/diff_match_patch/20121119/diff_match_patch.js"></script>
+  <script>
+    // Initialize header
+    MyUtils.initHeader('diff');
+
+    const text1 = document.getElementById('text1');
+    const text2 = document.getElementById('text2');
+    const compareBtn = document.getElementById('compare-btn');
+    const clearBtn = document.getElementById('clear-btn');
+    const swapBtn = document.getElementById('swap-btn');
+    const resultSection = document.getElementById('result-section');
+    const diffOutput = document.getElementById('diff-output');
+    const stats = document.getElementById('stats');
+    const charMode = document.getElementById('char-mode');
+
+    const dmp = new diff_match_patch();
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function computeDiff() {
+      const t1 = text1.value;
+      const t2 = text2.value;
+
+      if (!t1 && !t2) {
+        resultSection.classList.add('hidden');
+        return;
+      }
+
+      let diffs;
+      if (charMode.checked) {
+        // Character-level diff
+        diffs = dmp.diff_main(t1, t2);
+        dmp.diff_cleanupSemantic(diffs);
+      } else {
+        // Line-level diff
+        const a = dmp.diff_linesToChars_(t1, t2);
+        diffs = dmp.diff_main(a.chars1, a.chars2, false);
+        dmp.diff_charsToLines_(diffs, a.lineArray);
+        dmp.diff_cleanupSemantic(diffs);
+      }
+
+      // Count additions and deletions
+      let additions = 0;
+      let deletions = 0;
+
+      // Render diff
+      let html = '';
+      diffs.forEach(([op, text]) => {
+        const escapedText = escapeHtml(text);
+        if (op === 1) {
+          // Insertion
+          html += `<span class="diff-added">${escapedText}</span>`;
+          additions += text.length;
+        } else if (op === -1) {
+          // Deletion
+          html += `<span class="diff-removed">${escapedText}</span>`;
+          deletions += text.length;
+        } else {
+          // Equal
+          html += escapedText;
+        }
+      });
+
+      diffOutput.innerHTML = html;
+      stats.textContent = `追加: ${additions}文字 / 削除: ${deletions}文字`;
+      resultSection.classList.remove('hidden');
+    }
+
+    compareBtn.addEventListener('click', computeDiff);
+
+    clearBtn.addEventListener('click', () => {
+      text1.value = '';
+      text2.value = '';
+      resultSection.classList.add('hidden');
+    });
+
+    swapBtn.addEventListener('click', () => {
+      const temp = text1.value;
+      text1.value = text2.value;
+      text2.value = temp;
+      if (!resultSection.classList.contains('hidden')) {
+        computeDiff();
+      }
+    });
+
+    charMode.addEventListener('change', () => {
+      if (!resultSection.classList.contains('hidden')) {
+        computeDiff();
+      }
+    });
+
+    // Auto-compare on input (with debounce)
+    let debounceTimer;
+    function debounceCompare() {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        if (text1.value || text2.value) {
+          computeDiff();
+        }
+      }, 500);
+    }
+
+    text1.addEventListener('input', debounceCompare);
+    text2.addEventListener('input', debounceCompare);
+  </script>
+</body>
+</html>

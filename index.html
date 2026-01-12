@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Utils - Web Tools Collection</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="container">
+    <h1 class="page-title">My Utils</h1>
+    <p class="page-description">便利なWebツール集</p>
+
+    <div class="card-grid">
+      <a href="tools/diff/" class="card">
+        <div class="card-icon">📝</div>
+        <h2 class="card-title">Text Diff</h2>
+        <p class="card-description">2つのテキストを比較して差分を表示</p>
+      </a>
+
+      <a href="tools/image-resize/" class="card">
+        <div class="card-icon">🖼️</div>
+        <h2 class="card-title">Image Resize</h2>
+        <p class="card-description">画像のサイズを変更してダウンロード</p>
+      </a>
+
+      <a href="tools/json-formatter/" class="card">
+        <div class="card-icon">{ }</div>
+        <h2 class="card-title">JSON Formatter</h2>
+        <p class="card-description">JSONを整形・圧縮・検証</p>
+      </a>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <p>My Utils - Personal Web Tools</p>
+  </footer>
+
+  <script src="js/common.js"></script>
+  <script>
+    // Initialize header
+    MyUtils.initHeader();
+  </script>
+</body>
+</html>

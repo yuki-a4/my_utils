@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JSON Formatter - My Utils</title>
+  <link rel="stylesheet" href="../../css/style.css">
+</head>
+<body>
+  <div class="container">
+    <h1 class="page-title">JSON Formatter</h1>
+    <p class="page-description">JSONを整形・圧縮・検証</p>
+
+    <div class="tool-container">
+      <div class="form-group">
+        <label class="form-label">JSON入力</label>
+        <textarea id="json-input" class="form-textarea" placeholder='{"key": "value"}' style="min-height: 200px;"></textarea>
+      </div>
+
+      <div class="inline-form">
+        <div class="form-group">
+          <label>インデント:</label>
+          <select id="indent-select" class="form-select" style="width: auto;">
+            <option value="2">2スペース</option>
+            <option value="4">4スペース</option>
+            <option value="tab">タブ</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="btn-group mt-1">
+        <button id="format-btn" class="btn btn-primary">整形</button>
+        <button id="minify-btn" class="btn btn-secondary">圧縮</button>
+        <button id="validate-btn" class="btn btn-secondary">検証のみ</button>
+        <button id="copy-btn" class="btn btn-success">コピー</button>
+        <button id="clear-btn" class="btn btn-secondary">クリア</button>
+      </div>
+
+      <div id="error-message" class="error-message hidden"></div>
+
+      <div id="result-section" class="mt-2 hidden">
+        <div class="form-group">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <label class="form-label">出力</label>
+            <span id="json-stats" class="image-info"></span>
+          </div>
+          <div id="json-output" class="json-output"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <p>My Utils - Personal Web Tools</p>
+  </footer>
+
+  <script src="../../js/common.js"></script>
+  <script>
+    // Initialize header
+    MyUtils.initHeader('json-formatter');
+
+    const jsonInput = document.getElementById('json-input');
+    const indentSelect = document.getElementById('indent-select');
+    const formatBtn = document.getElementById('format-btn');
+    const minifyBtn = document.getElementById('minify-btn');
+    const validateBtn = document.getElementById('validate-btn');
+    const copyBtn = document.getElementById('copy-btn');
+    const clearBtn = document.getElementById('clear-btn');
+    const errorMessage = document.getElementById('error-message');
+    const resultSection = document.getElementById('result-section');
+    const jsonOutput = document.getElementById('json-output');
+    const jsonStats = document.getElementById('json-stats');
+
+    let lastFormattedJson = '';
+
+    function getIndent() {
+      const value = indentSelect.value;
+      return value === 'tab' ? '\t' : parseInt(value);
+    }
+
+    function showError(message) {
+      errorMessage.textContent = message;
+      errorMessage.classList.remove('hidden');
+      resultSection.classList.add('hidden');
+    }
+
+    function hideError() {
+      errorMessage.classList.add('hidden');
+    }
+
+    function syntaxHighlight(json) {
+      // Escape HTML
+      json = json.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+      // Add syntax highlighting
+      return json.replace(
+        /("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g,
+        (match) => {
+          let cls = 'json-number';
+          if (/^"/.test(match)) {
+            if (/:$/.test(match)) {
+              cls = 'json-key';
+              // Remove the colon from the match for styling, then add it back
+              return `<span class="${cls}">${match.slice(0, -1)}</span>:`;
+            } else {
+              cls = 'json-string';
+            }
+          } else if (/true|false/.test(match)) {
+            cls = 'json-boolean';
+          } else if (/null/.test(match)) {
+            cls = 'json-null';
+          }
+          return `<span class="${cls}">${match}</span>`;
+        }
+      );
+    }
+
+    function countJsonElements(obj) {
+      let keys = 0;
+      let values = 0;
+      let arrays = 0;
+      let objects = 0;
+
+      function count(item) {
+        if (Array.isArray(item)) {
+          arrays++;
+          item.forEach(count);
+        } else if (item !== null && typeof item === 'object') {
+          objects++;
+          Object.keys(item).forEach(key => {
+            keys++;
+            count(item[key]);
+          });
+        } else {
+          values++;
+        }
+      }
+
+      count(obj);
+      return { keys, values, arrays, objects };
+    }
+
+    function formatJson() {
+      hideError();
+      const input = jsonInput.value.trim();
+
+      if (!input) {
+        showError('JSONを入力してください');
+        return;
+      }
+
+      try {
+        const parsed = JSON.parse(input);
+        const indent = getIndent();
+        const formatted = JSON.stringify(parsed, null, indent);
+
+        lastFormattedJson = formatted;
+        jsonOutput.innerHTML = syntaxHighlight(formatted);
+
+        const stats = countJsonElements(parsed);
+        jsonStats.textContent = `キー: ${stats.keys} / 値: ${stats.values} / 配列: ${stats.arrays} / オブジェクト: ${stats.objects}`;
+
+        resultSection.classList.remove('hidden');
+      } catch (e) {
+        showError(`JSONパースエラー: ${e.message}`);
+      }
+    }
+
+    function minifyJson() {
+      hideError();
+      const input = jsonInput.value.trim();
+
+      if (!input) {
+        showError('JSONを入力してください');
+        return;
+      }
+
+      try {
+        const parsed = JSON.parse(input);
+        const minified = JSON.stringify(parsed);
+
+        lastFormattedJson = minified;
+        jsonOutput.innerHTML = syntaxHighlight(minified);
+
+        const originalSize = new Blob([input]).size;
+        const minifiedSize = new Blob([minified]).size;
+        const saved = originalSize - minifiedSize;
+        const percent = ((saved / originalSize) * 100).toFixed(1);
+
+        jsonStats.textContent = `元: ${originalSize} bytes → 圧縮後: ${minifiedSize} bytes (${saved} bytes / ${percent}% 削減)`;
+
+        resultSection.classList.remove('hidden');
+      } catch (e) {
+        showError(`JSONパースエラー: ${e.message}`);
+      }
+    }
+
+    function validateJson() {
+      hideError();
+      const input = jsonInput.value.trim();
+
+      if (!input) {
+        showError('JSONを入力してください');
+        return;
+      }
+
+      try {
+        const parsed = JSON.parse(input);
+        const stats = countJsonElements(parsed);
+
+        resultSection.classList.remove('hidden');
+        jsonOutput.innerHTML = '<span style="color: #28a745;">✓ 有効なJSONです</span>';
+        jsonStats.textContent = `キー: ${stats.keys} / 値: ${stats.values} / 配列: ${stats.arrays} / オブジェクト: ${stats.objects}`;
+        lastFormattedJson = '';
+      } catch (e) {
+        showError(`無効なJSON: ${e.message}`);
+      }
+    }
+
+    async function copyToClipboard() {
+      const textToCopy = lastFormattedJson || jsonInput.value;
+
+      if (!textToCopy) {
+        alert('コピーするテキストがありません');
+        return;
+      }
+
+      try {
+        await navigator.clipboard.writeText(textToCopy);
+        const originalText = copyBtn.textContent;
+        copyBtn.textContent = 'コピーしました!';
+        setTimeout(() => {
+          copyBtn.textContent = originalText;
+        }, 1500);
+      } catch (e) {
+        alert('コピーに失敗しました');
+      }
+    }
+
+    formatBtn.addEventListener('click', formatJson);
+    minifyBtn.addEventListener('click', minifyJson);
+    validateBtn.addEventListener('click', validateJson);
+    copyBtn.addEventListener('click', copyToClipboard);
+
+    clearBtn.addEventListener('click', () => {
+      jsonInput.value = '';
+      hideError();
+      resultSection.classList.add('hidden');
+      lastFormattedJson = '';
+    });
+
+    // Auto-format on paste (optional - with larger JSON)
+    jsonInput.addEventListener('paste', () => {
+      setTimeout(() => {
+        if (jsonInput.value.trim().length > 0) {
+          formatJson();
+        }
+      }, 100);
+    });
+
+    // Keyboard shortcut: Ctrl+Enter to format
+    jsonInput.addEventListener('keydown', (e) => {
+      if (e.ctrlKey && e.key === 'Enter') {
+        e.preventDefault();
+        formatJson();
+      }
+    });
+  </script>
+</body>
+</html>

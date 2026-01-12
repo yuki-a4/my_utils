@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Image Resize - My Utils</title>
+  <link rel="stylesheet" href="../../css/style.css">
+</head>
+<body>
+  <div class="container">
+    <h1 class="page-title">Image Resize</h1>
+    <p class="page-description">画像のサイズを変更してダウンロード</p>
+
+    <div class="tool-container">
+      <!-- Drop Zone -->
+      <div id="drop-zone" class="drop-zone">
+        <div class="drop-zone-icon">🖼️</div>
+        <p class="drop-zone-text">画像をドラッグ&ドロップ<br>またはクリックして選択</p>
+        <input type="file" id="file-input" accept="image/*" class="hidden">
+      </div>
+
+      <!-- Image Preview & Controls -->
+      <div id="editor-section" class="hidden mt-2">
+        <div class="split-pane">
+          <div class="pane">
+            <label class="pane-header">元の画像</label>
+            <img id="original-preview" class="image-preview" alt="Original">
+            <p id="original-info" class="image-info"></p>
+          </div>
+          <div class="pane">
+            <label class="pane-header">リサイズ後</label>
+            <canvas id="resized-canvas" class="image-preview"></canvas>
+            <p id="resized-info" class="image-info"></p>
+          </div>
+        </div>
+
+        <!-- Resize Controls -->
+        <div class="mt-2">
+          <h3 class="mb-1">サイズ設定</h3>
+          <div class="inline-form">
+            <div class="form-group">
+              <label>幅:</label>
+              <input type="number" id="width-input" class="form-input" min="1" max="10000">
+              <span>px</span>
+            </div>
+            <div class="form-group">
+              <label>高さ:</label>
+              <input type="number" id="height-input" class="form-input" min="1" max="10000">
+              <span>px</span>
+            </div>
+            <div class="form-group">
+              <label class="checkbox-label">
+                <input type="checkbox" id="keep-ratio" checked>
+                アスペクト比を維持
+              </label>
+            </div>
+          </div>
+
+          <div class="inline-form mt-1">
+            <div class="form-group">
+              <label>プリセット:</label>
+              <select id="preset-select" class="form-select" style="width: auto;">
+                <option value="">カスタム</option>
+                <option value="1920x1080">1920 x 1080 (Full HD)</option>
+                <option value="1280x720">1280 x 720 (HD)</option>
+                <option value="800x600">800 x 600</option>
+                <option value="640x480">640 x 480</option>
+                <option value="50%">50%</option>
+                <option value="25%">25%</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>形式:</label>
+              <select id="format-select" class="form-select" style="width: auto;">
+                <option value="image/png">PNG</option>
+                <option value="image/jpeg">JPEG</option>
+                <option value="image/webp">WebP</option>
+              </select>
+            </div>
+            <div class="form-group" id="quality-group">
+              <label>品質:</label>
+              <input type="range" id="quality-input" min="10" max="100" value="90" style="width: 100px;">
+              <span id="quality-value">90%</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="btn-group mt-2">
+          <button id="resize-btn" class="btn btn-primary">リサイズ実行</button>
+          <button id="download-btn" class="btn btn-success">ダウンロード</button>
+          <button id="reset-btn" class="btn btn-secondary">別の画像を選択</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <p>My Utils - Personal Web Tools</p>
+  </footer>
+
+  <script src="../../js/common.js"></script>
+  <script>
+    // Initialize header
+    MyUtils.initHeader('image-resize');
+
+    const dropZone = document.getElementById('drop-zone');
+    const fileInput = document.getElementById('file-input');
+    const editorSection = document.getElementById('editor-section');
+    const originalPreview = document.getElementById('original-preview');
+    const originalInfo = document.getElementById('original-info');
+    const resizedCanvas = document.getElementById('resized-canvas');
+    const resizedInfo = document.getElementById('resized-info');
+    const widthInput = document.getElementById('width-input');
+    const heightInput = document.getElementById('height-input');
+    const keepRatio = document.getElementById('keep-ratio');
+    const presetSelect = document.getElementById('preset-select');
+    const formatSelect = document.getElementById('format-select');
+    const qualityInput = document.getElementById('quality-input');
+    const qualityValue = document.getElementById('quality-value');
+    const qualityGroup = document.getElementById('quality-group');
+    const resizeBtn = document.getElementById('resize-btn');
+    const downloadBtn = document.getElementById('download-btn');
+    const resetBtn = document.getElementById('reset-btn');
+
+    let originalImage = null;
+    let originalWidth = 0;
+    let originalHeight = 0;
+    let aspectRatio = 1;
+    let fileName = 'image';
+
+    // Drop zone events
+    dropZone.addEventListener('click', () => fileInput.click());
+
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('dragover');
+    });
+
+    dropZone.addEventListener('dragleave', () => {
+      dropZone.classList.remove('dragover');
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('dragover');
+      const files = e.dataTransfer.files;
+      if (files.length > 0) {
+        loadImage(files[0]);
+      }
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files.length > 0) {
+        loadImage(e.target.files[0]);
+      }
+    });
+
+    function loadImage(file) {
+      if (!file.type.startsWith('image/')) {
+        alert('画像ファイルを選択してください');
+        return;
+      }
+
+      fileName = file.name.replace(/\.[^/.]+$/, '');
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        originalImage = new Image();
+        originalImage.onload = () => {
+          originalWidth = originalImage.width;
+          originalHeight = originalImage.height;
+          aspectRatio = originalWidth / originalHeight;
+
+          originalPreview.src = e.target.result;
+          originalInfo.textContent = `${originalWidth} x ${originalHeight} px`;
+
+          widthInput.value = originalWidth;
+          heightInput.value = originalHeight;
+
+          dropZone.classList.add('hidden');
+          editorSection.classList.remove('hidden');
+
+          performResize();
+        };
+        originalImage.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // Aspect ratio handling
+    widthInput.addEventListener('input', () => {
+      if (keepRatio.checked && widthInput.value) {
+        heightInput.value = Math.round(widthInput.value / aspectRatio);
+      }
+      presetSelect.value = '';
+    });
+
+    heightInput.addEventListener('input', () => {
+      if (keepRatio.checked && heightInput.value) {
+        widthInput.value = Math.round(heightInput.value * aspectRatio);
+      }
+      presetSelect.value = '';
+    });
+
+    // Preset handling
+    presetSelect.addEventListener('change', () => {
+      const value = presetSelect.value;
+      if (!value) return;
+
+      if (value.endsWith('%')) {
+        const percent = parseInt(value) / 100;
+        widthInput.value = Math.round(originalWidth * percent);
+        heightInput.value = Math.round(originalHeight * percent);
+      } else {
+        const [w, h] = value.split('x').map(Number);
+        if (keepRatio.checked) {
+          // Fit within the preset dimensions
+          const scaleW = w / originalWidth;
+          const scaleH = h / originalHeight;
+          const scale = Math.min(scaleW, scaleH);
+          widthInput.value = Math.round(originalWidth * scale);
+          heightInput.value = Math.round(originalHeight * scale);
+        } else {
+          widthInput.value = w;
+          heightInput.value = h;
+        }
+      }
+    });
+
+    // Format handling
+    formatSelect.addEventListener('change', () => {
+      qualityGroup.style.display = formatSelect.value === 'image/png' ? 'none' : 'flex';
+    });
+
+    // Quality display
+    qualityInput.addEventListener('input', () => {
+      qualityValue.textContent = qualityInput.value + '%';
+    });
+
+    // Resize
+    function performResize() {
+      if (!originalImage) return;
+
+      const newWidth = parseInt(widthInput.value) || originalWidth;
+      const newHeight = parseInt(heightInput.value) || originalHeight;
+
+      resizedCanvas.width = newWidth;
+      resizedCanvas.height = newHeight;
+
+      const ctx = resizedCanvas.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(originalImage, 0, 0, newWidth, newHeight);
+
+      // Calculate file size estimate
+      const format = formatSelect.value;
+      const quality = parseInt(qualityInput.value) / 100;
+      const dataUrl = resizedCanvas.toDataURL(format, quality);
+      const sizeBytes = Math.round((dataUrl.length - dataUrl.indexOf(',') - 1) * 0.75);
+      const sizeKB = (sizeBytes / 1024).toFixed(1);
+
+      resizedInfo.textContent = `${newWidth} x ${newHeight} px (約 ${sizeKB} KB)`;
+    }
+
+    resizeBtn.addEventListener('click', performResize);
+
+    // Download
+    downloadBtn.addEventListener('click', () => {
+      if (!originalImage) return;
+
+      performResize();
+
+      const format = formatSelect.value;
+      const quality = parseInt(qualityInput.value) / 100;
+      const extension = format.split('/')[1];
+
+      resizedCanvas.toBlob((blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${fileName}_resized.${extension}`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, format, quality);
+    });
+
+    // Reset
+    resetBtn.addEventListener('click', () => {
+      originalImage = null;
+      fileInput.value = '';
+      dropZone.classList.remove('hidden');
+      editorSection.classList.add('hidden');
+      presetSelect.value = '';
+    });
+
+    // Initial state for quality group
+    qualityGroup.style.display = 'none';
+  </script>
+</body>
+</html>
