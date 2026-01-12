@@ -5,32 +5,185 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Text Diff - My Utils</title>
   <link rel="stylesheet" href="../../css/style.css">
+  <style>
+    .drop-area {
+      position: relative;
+    }
+    .drop-area.dragover::after {
+      content: 'ファイルをドロップ';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(74, 144, 217, 0.9);
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      border-radius: var(--radius);
+      pointer-events: none;
+    }
+    .view-tabs {
+      display: flex;
+      gap: 0;
+      margin-bottom: 1rem;
+      border-bottom: 2px solid var(--border-color);
+    }
+    .view-tab {
+      padding: 0.5rem 1rem;
+      border: none;
+      background: none;
+      cursor: pointer;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      border-bottom: 2px solid transparent;
+      margin-bottom: -2px;
+      transition: color 0.2s, border-color 0.2s;
+    }
+    .view-tab:hover {
+      color: var(--primary-color);
+    }
+    .view-tab.active {
+      color: var(--primary-color);
+      border-bottom-color: var(--primary-color);
+      font-weight: 500;
+    }
+    /* Side by side view */
+    .diff-side-by-side {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0;
+      font-family: var(--font-mono);
+      font-size: 0.875rem;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .diff-side {
+      overflow-x: auto;
+    }
+    .diff-side-left {
+      border-right: 1px solid var(--border-color);
+    }
+    .diff-line {
+      display: flex;
+      min-height: 1.5em;
+      line-height: 1.5;
+    }
+    .diff-line-num {
+      min-width: 40px;
+      padding: 0 8px;
+      text-align: right;
+      color: var(--text-muted);
+      background: #f5f5f5;
+      border-right: 1px solid var(--border-color);
+      user-select: none;
+      flex-shrink: 0;
+    }
+    .diff-line-content {
+      padding: 0 8px;
+      white-space: pre-wrap;
+      word-break: break-all;
+      flex: 1;
+    }
+    .diff-line.added {
+      background-color: #d4edda;
+    }
+    .diff-line.added .diff-line-num {
+      background-color: #c3e6cb;
+    }
+    .diff-line.removed {
+      background-color: #f8d7da;
+    }
+    .diff-line.removed .diff-line-num {
+      background-color: #f5c6cb;
+    }
+    .diff-line.empty {
+      background-color: #f0f0f0;
+    }
+    .diff-line.empty .diff-line-num {
+      background-color: #e8e8e8;
+    }
+    /* Inline view */
+    .diff-inline {
+      font-family: var(--font-mono);
+      font-size: 0.875rem;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      overflow-x: auto;
+    }
+    .diff-inline .diff-line-num {
+      min-width: 30px;
+    }
+    .diff-inline .diff-line-num.old {
+      border-right: none;
+    }
+    .diff-inline .diff-line-num.new {
+      border-right: 1px solid var(--border-color);
+    }
+    /* Unified view (original) */
+    .diff-unified {
+      font-family: var(--font-mono);
+      font-size: 0.875rem;
+      line-height: 1.5;
+      padding: 1rem;
+      background-color: #fafafa;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    @media (max-width: 768px) {
+      .diff-side-by-side {
+        grid-template-columns: 1fr;
+      }
+      .diff-side-left {
+        border-right: none;
+        border-bottom: 1px solid var(--border-color);
+      }
+    }
+  </style>
 </head>
 <body>
   <div class="container">
     <h1 class="page-title">Text Diff</h1>
-    <p class="page-description">2つのテキストを比較して差分を表示します</p>
+    <p class="page-description">2つのテキストを比較して差分を表示（ファイルドロップ対応）</p>
 
     <div class="tool-container">
       <div class="split-pane">
         <div class="pane">
-          <label class="pane-header">テキスト 1 (元のテキスト)</label>
-          <textarea id="text1" class="form-textarea" placeholder="ここに元のテキストを入力..."></textarea>
+          <label class="pane-header">テキスト 1 (元のテキスト) - ファイルドロップ可</label>
+          <div class="drop-area">
+            <textarea id="text1" class="form-textarea" placeholder="ここに元のテキストを入力、またはファイルをドロップ..."></textarea>
+          </div>
         </div>
         <div class="pane">
-          <label class="pane-header">テキスト 2 (変更後のテキスト)</label>
-          <textarea id="text2" class="form-textarea" placeholder="ここに変更後のテキストを入力..."></textarea>
+          <label class="pane-header">テキスト 2 (変更後のテキスト) - ファイルドロップ可</label>
+          <div class="drop-area">
+            <textarea id="text2" class="form-textarea" placeholder="ここに変更後のテキストを入力、またはファイルをドロップ..."></textarea>
+          </div>
         </div>
       </div>
 
       <div class="btn-group mt-1">
         <button id="compare-btn" class="btn btn-primary">比較する</button>
-        <button id="clear-btn" class="btn btn-secondary">クリア</button>
         <button id="swap-btn" class="btn btn-secondary">入れ替え</button>
+        <button id="clear-btn" class="btn btn-secondary">クリア</button>
       </div>
 
       <div id="result-section" class="mt-2 hidden">
         <h3 class="mb-1">差分結果</h3>
+
+        <!-- View mode tabs -->
+        <div class="view-tabs">
+          <button class="view-tab active" data-view="side-by-side">サイドバイサイド</button>
+          <button class="view-tab" data-view="inline">インライン</button>
+          <button class="view-tab" data-view="unified">統合</button>
+        </div>
+
         <div class="inline-form mb-1">
           <div class="form-group">
             <label class="checkbox-label">
@@ -38,9 +191,21 @@
               文字単位で比較
             </label>
           </div>
+          <div class="form-group">
+            <label class="checkbox-label">
+              <input type="checkbox" id="show-line-numbers" checked>
+              行番号を表示
+            </label>
+          </div>
         </div>
-        <div id="diff-output" class="diff-output"></div>
+
+        <div id="diff-output"></div>
         <div id="stats" class="image-info mt-1"></div>
+
+        <div class="btn-group mt-1">
+          <button id="copy-diff-btn" class="btn btn-success">差分をコピー</button>
+          <button id="download-diff-btn" class="btn btn-secondary">差分をダウンロード</button>
+        </div>
       </div>
     </div>
   </div>
@@ -64,8 +229,55 @@
     const diffOutput = document.getElementById('diff-output');
     const stats = document.getElementById('stats');
     const charMode = document.getElementById('char-mode');
+    const showLineNumbers = document.getElementById('show-line-numbers');
+    const viewTabs = document.querySelectorAll('.view-tab');
+    const copyDiffBtn = document.getElementById('copy-diff-btn');
+    const downloadDiffBtn = document.getElementById('download-diff-btn');
 
     const dmp = new diff_match_patch();
+    let currentView = 'side-by-side';
+    let lastDiffResult = null;
+    let lastDiffText = '';
+
+    // View tab switching
+    viewTabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        viewTabs.forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        currentView = tab.dataset.view;
+        if (lastDiffResult) {
+          renderDiff(lastDiffResult);
+        }
+      });
+    });
+
+    // File drop handling
+    document.querySelectorAll('.drop-area').forEach((area, index) => {
+      const textarea = index === 0 ? text1 : text2;
+
+      area.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        area.classList.add('dragover');
+      });
+
+      area.addEventListener('dragleave', () => {
+        area.classList.remove('dragover');
+      });
+
+      area.addEventListener('drop', (e) => {
+        e.preventDefault();
+        area.classList.remove('dragover');
+        const file = e.dataTransfer.files[0];
+        if (file) {
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            textarea.value = e.target.result;
+            debounceCompare();
+          };
+          reader.readAsText(file);
+        }
+      });
+    });
 
     function escapeHtml(text) {
       const div = document.createElement('div');
@@ -84,43 +296,281 @@
 
       let diffs;
       if (charMode.checked) {
-        // Character-level diff
         diffs = dmp.diff_main(t1, t2);
         dmp.diff_cleanupSemantic(diffs);
       } else {
-        // Line-level diff
         const a = dmp.diff_linesToChars_(t1, t2);
         diffs = dmp.diff_main(a.chars1, a.chars2, false);
         dmp.diff_charsToLines_(diffs, a.lineArray);
         dmp.diff_cleanupSemantic(diffs);
       }
 
-      // Count additions and deletions
+      lastDiffResult = { diffs, t1, t2 };
+      renderDiff(lastDiffResult);
+      resultSection.classList.remove('hidden');
+    }
+
+    function renderDiff({ diffs, t1, t2 }) {
+      const showNums = showLineNumbers.checked;
+
+      // Count stats
       let additions = 0;
       let deletions = 0;
+      diffs.forEach(([op, text]) => {
+        if (op === 1) additions += text.length;
+        else if (op === -1) deletions += text.length;
+      });
+      stats.textContent = `追加: ${additions}文字 / 削除: ${deletions}文字`;
 
-      // Render diff
+      if (currentView === 'unified') {
+        renderUnifiedView(diffs);
+      } else if (currentView === 'inline') {
+        renderInlineView(diffs, t1, t2, showNums);
+      } else {
+        renderSideBySideView(diffs, t1, t2, showNums);
+      }
+
+      // Generate text for copy/download
+      generateDiffText(diffs, t1, t2);
+    }
+
+    function renderUnifiedView(diffs) {
       let html = '';
       diffs.forEach(([op, text]) => {
         const escapedText = escapeHtml(text);
         if (op === 1) {
-          // Insertion
           html += `<span class="diff-added">${escapedText}</span>`;
-          additions += text.length;
         } else if (op === -1) {
-          // Deletion
           html += `<span class="diff-removed">${escapedText}</span>`;
-          deletions += text.length;
         } else {
-          // Equal
           html += escapedText;
         }
       });
-
-      diffOutput.innerHTML = html;
-      stats.textContent = `追加: ${additions}文字 / 削除: ${deletions}文字`;
-      resultSection.classList.remove('hidden');
+      diffOutput.innerHTML = `<div class="diff-unified">${html}</div>`;
     }
+
+    function renderInlineView(diffs, t1, t2, showNums) {
+      const lines1 = t1.split('\n');
+      const lines2 = t2.split('\n');
+
+      // Build line-by-line diff
+      const lineResults = [];
+      let oldLine = 1, newLine = 1;
+      let currentOldLine = '', currentNewLine = '';
+      let oldLineContent = [], newLineContent = [];
+
+      diffs.forEach(([op, text]) => {
+        const textLines = text.split('\n');
+        textLines.forEach((line, i) => {
+          if (i > 0) {
+            // New line encountered
+            if (op === 0) {
+              lineResults.push({ type: 'equal', oldNum: oldLine++, newNum: newLine++, content: currentOldLine + line });
+              currentOldLine = '';
+              currentNewLine = '';
+            } else if (op === -1) {
+              lineResults.push({ type: 'removed', oldNum: oldLine++, newNum: null, content: currentOldLine + line });
+              currentOldLine = '';
+            } else {
+              lineResults.push({ type: 'added', oldNum: null, newNum: newLine++, content: currentNewLine + line });
+              currentNewLine = '';
+            }
+          } else {
+            if (op === 0) {
+              currentOldLine += line;
+              currentNewLine += line;
+            } else if (op === -1) {
+              currentOldLine += line;
+            } else {
+              currentNewLine += line;
+            }
+          }
+        });
+      });
+
+      // Handle remaining content
+      if (currentOldLine || currentNewLine) {
+        if (currentOldLine === currentNewLine) {
+          lineResults.push({ type: 'equal', oldNum: oldLine, newNum: newLine, content: currentOldLine });
+        } else {
+          if (currentOldLine) lineResults.push({ type: 'removed', oldNum: oldLine, newNum: null, content: currentOldLine });
+          if (currentNewLine) lineResults.push({ type: 'added', oldNum: null, newNum: newLine, content: currentNewLine });
+        }
+      }
+
+      let html = '<div class="diff-inline">';
+      lineResults.forEach(line => {
+        const cls = line.type === 'added' ? 'added' : line.type === 'removed' ? 'removed' : '';
+        const oldNum = line.oldNum !== null ? line.oldNum : '';
+        const newNum = line.newNum !== null ? line.newNum : '';
+        html += `<div class="diff-line ${cls}">`;
+        if (showNums) {
+          html += `<span class="diff-line-num old">${oldNum}</span>`;
+          html += `<span class="diff-line-num new">${newNum}</span>`;
+        }
+        html += `<span class="diff-line-content">${escapeHtml(line.content)}</span>`;
+        html += '</div>';
+      });
+      html += '</div>';
+      diffOutput.innerHTML = html;
+    }
+
+    function renderSideBySideView(diffs, t1, t2, showNums) {
+      const lines1 = t1.split('\n');
+      const lines2 = t2.split('\n');
+
+      // Process diffs into left/right lines
+      const leftLines = [];
+      const rightLines = [];
+
+      let leftLineNum = 1, rightLineNum = 1;
+      let leftBuffer = '', rightBuffer = '';
+      let leftType = 'equal', rightType = 'equal';
+
+      function flushBuffers() {
+        if (leftBuffer || rightBuffer || leftLines.length !== rightLines.length) {
+          while (leftLines.length < rightLines.length) {
+            leftLines.push({ num: null, content: '', type: 'empty' });
+          }
+          while (rightLines.length < leftLines.length) {
+            rightLines.push({ num: null, content: '', type: 'empty' });
+          }
+        }
+        if (leftBuffer) {
+          leftLines.push({ num: leftLineNum++, content: leftBuffer, type: leftType });
+          leftBuffer = '';
+        }
+        if (rightBuffer) {
+          rightLines.push({ num: rightLineNum++, content: rightBuffer, type: rightType });
+          rightBuffer = '';
+        }
+        leftType = 'equal';
+        rightType = 'equal';
+      }
+
+      diffs.forEach(([op, text]) => {
+        const textLines = text.split('\n');
+
+        for (let i = 0; i < textLines.length; i++) {
+          const line = textLines[i];
+          const isLastPart = i === textLines.length - 1;
+
+          if (op === 0) {
+            leftBuffer += line;
+            rightBuffer += line;
+            if (!isLastPart) {
+              leftLines.push({ num: leftLineNum++, content: leftBuffer, type: 'equal' });
+              rightLines.push({ num: rightLineNum++, content: rightBuffer, type: 'equal' });
+              leftBuffer = '';
+              rightBuffer = '';
+            }
+          } else if (op === -1) {
+            leftBuffer += line;
+            leftType = 'removed';
+            if (!isLastPart) {
+              leftLines.push({ num: leftLineNum++, content: leftBuffer, type: 'removed' });
+              leftBuffer = '';
+              leftType = 'equal';
+            }
+          } else {
+            rightBuffer += line;
+            rightType = 'added';
+            if (!isLastPart) {
+              rightLines.push({ num: rightLineNum++, content: rightBuffer, type: 'added' });
+              rightBuffer = '';
+              rightType = 'equal';
+            }
+          }
+        }
+      });
+
+      // Flush remaining
+      if (leftBuffer) leftLines.push({ num: leftLineNum++, content: leftBuffer, type: leftType });
+      if (rightBuffer) rightLines.push({ num: rightLineNum++, content: rightBuffer, type: rightType });
+
+      // Pad to equal length
+      while (leftLines.length < rightLines.length) {
+        leftLines.push({ num: null, content: '', type: 'empty' });
+      }
+      while (rightLines.length < leftLines.length) {
+        rightLines.push({ num: null, content: '', type: 'empty' });
+      }
+
+      // Render
+      let leftHtml = '';
+      let rightHtml = '';
+
+      for (let i = 0; i < leftLines.length; i++) {
+        const left = leftLines[i];
+        const right = rightLines[i];
+
+        leftHtml += `<div class="diff-line ${left.type}">`;
+        if (showNums) leftHtml += `<span class="diff-line-num">${left.num || ''}</span>`;
+        leftHtml += `<span class="diff-line-content">${escapeHtml(left.content)}</span></div>`;
+
+        rightHtml += `<div class="diff-line ${right.type}">`;
+        if (showNums) rightHtml += `<span class="diff-line-num">${right.num || ''}</span>`;
+        rightHtml += `<span class="diff-line-content">${escapeHtml(right.content)}</span></div>`;
+      }
+
+      diffOutput.innerHTML = `
+        <div class="diff-side-by-side">
+          <div class="diff-side diff-side-left">${leftHtml}</div>
+          <div class="diff-side diff-side-right">${rightHtml}</div>
+        </div>
+      `;
+    }
+
+    function generateDiffText(diffs, t1, t2) {
+      // Generate unified diff format
+      const lines1 = t1.split('\n');
+      const lines2 = t2.split('\n');
+
+      let result = '--- Original\n+++ Modified\n';
+      let lineNum1 = 1, lineNum2 = 1;
+
+      diffs.forEach(([op, text]) => {
+        const lines = text.split('\n');
+        lines.forEach((line, i) => {
+          if (i === lines.length - 1 && line === '') return;
+          if (op === 0) {
+            result += ` ${line}\n`;
+          } else if (op === -1) {
+            result += `-${line}\n`;
+          } else {
+            result += `+${line}\n`;
+          }
+        });
+      });
+
+      lastDiffText = result;
+    }
+
+    // Copy diff
+    copyDiffBtn.addEventListener('click', async () => {
+      if (!lastDiffText) return;
+      try {
+        await navigator.clipboard.writeText(lastDiffText);
+        copyDiffBtn.textContent = 'コピーしました!';
+        setTimeout(() => copyDiffBtn.textContent = '差分をコピー', 1500);
+      } catch (e) {
+        alert('コピーに失敗しました');
+      }
+    });
+
+    // Download diff
+    downloadDiffBtn.addEventListener('click', () => {
+      if (!lastDiffText) return;
+      const blob = new Blob([lastDiffText], { type: 'text/plain' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'diff.patch';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    });
 
     compareBtn.addEventListener('click', computeDiff);
 
@@ -128,6 +578,8 @@
       text1.value = '';
       text2.value = '';
       resultSection.classList.add('hidden');
+      lastDiffResult = null;
+      lastDiffText = '';
     });
 
     swapBtn.addEventListener('click', () => {
@@ -142,6 +594,12 @@
     charMode.addEventListener('change', () => {
       if (!resultSection.classList.contains('hidden')) {
         computeDiff();
+      }
+    });
+
+    showLineNumbers.addEventListener('change', () => {
+      if (lastDiffResult) {
+        renderDiff(lastDiffResult);
       }
     });
 

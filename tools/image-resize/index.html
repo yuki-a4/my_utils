@@ -61,20 +61,42 @@
               <label>プリセット:</label>
               <select id="preset-select" class="form-select" style="width: auto;">
                 <option value="">カスタム</option>
-                <option value="1920x1080">1920 x 1080 (Full HD)</option>
-                <option value="1280x720">1280 x 720 (HD)</option>
-                <option value="800x600">800 x 600</option>
-                <option value="640x480">640 x 480</option>
-                <option value="50%">50%</option>
-                <option value="25%">25%</option>
+                <optgroup label="ディスプレイ">
+                  <option value="3840x2160">3840 x 2160 (4K)</option>
+                  <option value="2560x1440">2560 x 1440 (2K)</option>
+                  <option value="1920x1080">1920 x 1080 (Full HD)</option>
+                  <option value="1280x720">1280 x 720 (HD)</option>
+                </optgroup>
+                <optgroup label="SNS">
+                  <option value="1200x630">1200 x 630 (OGP/Facebook)</option>
+                  <option value="1200x675">1200 x 675 (Twitter)</option>
+                  <option value="1080x1080">1080 x 1080 (Instagram)</option>
+                  <option value="1080x1920">1080 x 1920 (Story/Reels)</option>
+                </optgroup>
+                <optgroup label="アイコン">
+                  <option value="512x512">512 x 512</option>
+                  <option value="256x256">256 x 256</option>
+                  <option value="128x128">128 x 128</option>
+                  <option value="64x64">64 x 64</option>
+                  <option value="32x32">32 x 32 (favicon)</option>
+                  <option value="16x16">16 x 16 (favicon)</option>
+                </optgroup>
+                <optgroup label="縮小率">
+                  <option value="75%">75%</option>
+                  <option value="50%">50%</option>
+                  <option value="25%">25%</option>
+                  <option value="10%">10%</option>
+                </optgroup>
               </select>
             </div>
             <div class="form-group">
               <label>形式:</label>
               <select id="format-select" class="form-select" style="width: auto;">
-                <option value="image/png">PNG</option>
-                <option value="image/jpeg">JPEG</option>
-                <option value="image/webp">WebP</option>
+                <option value="image/png">PNG (透過対応)</option>
+                <option value="image/jpeg">JPEG (写真向け)</option>
+                <option value="image/webp">WebP (高圧縮)</option>
+                <option value="image/gif">GIF</option>
+                <option value="image/bmp">BMP (非圧縮)</option>
               </select>
             </div>
             <div class="form-group" id="quality-group">
@@ -227,9 +249,11 @@
       }
     });
 
-    // Format handling
+    // Format handling (quality only applies to JPEG and WebP)
     formatSelect.addEventListener('change', () => {
-      qualityGroup.style.display = formatSelect.value === 'image/png' ? 'none' : 'flex';
+      const format = formatSelect.value;
+      const supportsQuality = format === 'image/jpeg' || format === 'image/webp';
+      qualityGroup.style.display = supportsQuality ? 'flex' : 'none';
     });
 
     // Quality display

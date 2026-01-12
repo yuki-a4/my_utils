@@ -11,7 +11,9 @@ GitHub Pagesで公開する個人用Webユーティリティツール集。
 
 - **公開URL**: `https://[username].github.io/my_utils/`
 - **技術スタック**: Vanilla HTML/CSS/JS（ビルド不要）
-- **外部依存**: diff-match-patch (CDN) のみ
+- **外部依存**:
+  - diff-match-patch (CDN) - Text Diff用
+  - js-yaml (CDN) - JSON Formatter用
 
 ## ディレクトリ構成
 
@@ -33,8 +35,8 @@ my_utils/
 | ツール | パス | 説明 |
 |--------|------|------|
 | Text Diff | `/tools/diff/` | 2つのテキストを比較、差分をハイライト表示 |
-| Image Resize | `/tools/image-resize/` | 画像のリサイズ、形式変換、ダウンロード |
-| JSON Formatter | `/tools/json-formatter/` | JSONの整形、圧縮、検証 |
+| Image Resize | `/tools/image-resize/` | 画像のリサイズ（プリセット多数）、形式変換（PNG/JPEG/WebP/GIF/BMP）、圧縮率設定 |
+| JSON Formatter | `/tools/json-formatter/` | JSON/YAML/XMLの相互変換、Markdown出力、整形・圧縮・検証 |
 
 ## 新しいツールを追加する手順
 

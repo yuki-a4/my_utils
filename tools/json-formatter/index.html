@@ -5,16 +5,61 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>JSON Formatter - My Utils</title>
   <link rel="stylesheet" href="../../css/style.css">
+  <style>
+    .format-tabs {
+      display: flex;
+      gap: 0;
+      margin-bottom: 1rem;
+      border-bottom: 2px solid var(--border-color);
+    }
+    .format-tab {
+      padding: 0.75rem 1.5rem;
+      border: none;
+      background: none;
+      cursor: pointer;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      border-bottom: 2px solid transparent;
+      margin-bottom: -2px;
+      transition: color 0.2s, border-color 0.2s;
+    }
+    .format-tab:hover {
+      color: var(--primary-color);
+    }
+    .format-tab.active {
+      color: var(--primary-color);
+      border-bottom-color: var(--primary-color);
+      font-weight: 500;
+    }
+    .convert-section {
+      background: #f0f4f8;
+      border-radius: var(--radius);
+      padding: 1rem;
+      margin-top: 1rem;
+    }
+    .convert-section h4 {
+      margin-bottom: 0.75rem;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+  </style>
 </head>
 <body>
   <div class="container">
     <h1 class="page-title">JSON Formatter</h1>
-    <p class="page-description">JSONを整形・圧縮・検証</p>
+    <p class="page-description">JSON / XML / YAML / Markdown の相互変換・整形</p>
 
     <div class="tool-container">
+      <!-- Input Format Tabs -->
+      <div class="format-tabs">
+        <button class="format-tab active" data-format="json">JSON</button>
+        <button class="format-tab" data-format="yaml">YAML</button>
+        <button class="format-tab" data-format="xml">XML</button>
+      </div>
+
       <div class="form-group">
-        <label class="form-label">JSON入力</label>
-        <textarea id="json-input" class="form-textarea" placeholder='{"key": "value"}' style="min-height: 200px;"></textarea>
+        <label class="form-label" id="input-label">JSON入力</label>
+        <textarea id="data-input" class="form-textarea" placeholder='{"key": "value"}' style="min-height: 200px;"></textarea>
       </div>
 
       <div class="inline-form">
@@ -31,7 +76,7 @@
       <div class="btn-group mt-1">
         <button id="format-btn" class="btn btn-primary">整形</button>
         <button id="minify-btn" class="btn btn-secondary">圧縮</button>
-        <button id="validate-btn" class="btn btn-secondary">検証のみ</button>
+        <button id="validate-btn" class="btn btn-secondary">検証</button>
         <button id="copy-btn" class="btn btn-success">コピー</button>
         <button id="clear-btn" class="btn btn-secondary">クリア</button>
       </div>
@@ -42,9 +87,20 @@
         <div class="form-group">
           <div style="display: flex; justify-content: space-between; align-items: center;">
             <label class="form-label">出力</label>
-            <span id="json-stats" class="image-info"></span>
+            <span id="data-stats" class="image-info"></span>
           </div>
-          <div id="json-output" class="json-output"></div>
+          <div id="data-output" class="json-output"></div>
+        </div>
+
+        <!-- Convert Section -->
+        <div class="convert-section">
+          <h4>他の形式に変換</h4>
+          <div class="btn-group">
+            <button id="to-json-btn" class="btn btn-secondary">JSON</button>
+            <button id="to-yaml-btn" class="btn btn-secondary">YAML</button>
+            <button id="to-xml-btn" class="btn btn-secondary">XML</button>
+            <button id="to-markdown-btn" class="btn btn-secondary">Markdown</button>
+          </div>
         </div>
       </div>
     </div>
@@ -55,11 +111,13 @@
   </footer>
 
   <script src="../../js/common.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/js-yaml/4.1.0/js-yaml.min.js"></script>
   <script>
     // Initialize header
     MyUtils.initHeader('json-formatter');
 
-    const jsonInput = document.getElementById('json-input');
+    const dataInput = document.getElementById('data-input');
+    const inputLabel = document.getElementById('input-label');
     const indentSelect = document.getElementById('indent-select');
     const formatBtn = document.getElementById('format-btn');
     const minifyBtn = document.getElementById('minify-btn');
@@ -68,14 +126,53 @@
     const clearBtn = document.getElementById('clear-btn');
     const errorMessage = document.getElementById('error-message');
     const resultSection = document.getElementById('result-section');
-    const jsonOutput = document.getElementById('json-output');
-    const jsonStats = document.getElementById('json-stats');
+    const dataOutput = document.getElementById('data-output');
+    const dataStats = document.getElementById('data-stats');
+    const formatTabs = document.querySelectorAll('.format-tab');
 
-    let lastFormattedJson = '';
+    // Convert buttons
+    const toJsonBtn = document.getElementById('to-json-btn');
+    const toYamlBtn = document.getElementById('to-yaml-btn');
+    const toXmlBtn = document.getElementById('to-xml-btn');
+    const toMarkdownBtn = document.getElementById('to-markdown-btn');
+
+    let currentFormat = 'json';
+    let parsedData = null;
+    let lastOutput = '';
+
+    // Tab switching
+    formatTabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        formatTabs.forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        currentFormat = tab.dataset.format;
+        updatePlaceholder();
+      });
+    });
+
+    function updatePlaceholder() {
+      const placeholders = {
+        json: '{"key": "value"}',
+        yaml: 'key: value\nlist:\n  - item1\n  - item2',
+        xml: '<root>\n  <key>value</key>\n</root>'
+      };
+      const labels = {
+        json: 'JSON入力',
+        yaml: 'YAML入力',
+        xml: 'XML入力'
+      };
+      dataInput.placeholder = placeholders[currentFormat];
+      inputLabel.textContent = labels[currentFormat];
+    }
 
     function getIndent() {
       const value = indentSelect.value;
       return value === 'tab' ? '\t' : parseInt(value);
+    }
+
+    function getIndentString() {
+      const value = indentSelect.value;
+      return value === 'tab' ? '\t' : ' '.repeat(parseInt(value));
     }
 
     function showError(message) {
@@ -88,11 +185,9 @@
       errorMessage.classList.add('hidden');
     }
 
+    // JSON syntax highlighting
     function syntaxHighlight(json) {
-      // Escape HTML
       json = json.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
-      // Add syntax highlighting
       return json.replace(
         /("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g,
         (match) => {
@@ -100,7 +195,6 @@
           if (/^"/.test(match)) {
             if (/:$/.test(match)) {
               cls = 'json-key';
-              // Remove the colon from the match for styling, then add it back
               return `<span class="${cls}">${match.slice(0, -1)}</span>:`;
             } else {
               cls = 'json-string';
@@ -115,11 +209,181 @@
       );
     }
 
-    function countJsonElements(obj) {
-      let keys = 0;
-      let values = 0;
-      let arrays = 0;
-      let objects = 0;
+    // Parse input based on current format
+    function parseInput(input) {
+      if (!input.trim()) {
+        throw new Error('入力がありません');
+      }
+
+      switch (currentFormat) {
+        case 'json':
+          return JSON.parse(input);
+        case 'yaml':
+          return jsyaml.load(input);
+        case 'xml':
+          return parseXml(input);
+        default:
+          throw new Error('Unknown format');
+      }
+    }
+
+    // XML Parser
+    function parseXml(xml) {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(xml, 'text/xml');
+      const errorNode = doc.querySelector('parsererror');
+      if (errorNode) {
+        throw new Error('XMLパースエラー: ' + errorNode.textContent);
+      }
+      return xmlToObj(doc.documentElement);
+    }
+
+    function xmlToObj(node) {
+      const obj = {};
+
+      // Handle attributes
+      if (node.attributes && node.attributes.length > 0) {
+        obj['@attributes'] = {};
+        for (let attr of node.attributes) {
+          obj['@attributes'][attr.name] = attr.value;
+        }
+      }
+
+      // Handle child nodes
+      for (let child of node.childNodes) {
+        if (child.nodeType === Node.TEXT_NODE) {
+          const text = child.textContent.trim();
+          if (text) {
+            if (Object.keys(obj).length === 0) {
+              return text;
+            }
+            obj['#text'] = text;
+          }
+        } else if (child.nodeType === Node.ELEMENT_NODE) {
+          const childObj = xmlToObj(child);
+          if (obj[child.nodeName]) {
+            if (!Array.isArray(obj[child.nodeName])) {
+              obj[child.nodeName] = [obj[child.nodeName]];
+            }
+            obj[child.nodeName].push(childObj);
+          } else {
+            obj[child.nodeName] = childObj;
+          }
+        }
+      }
+
+      return Object.keys(obj).length === 0 ? '' : obj;
+    }
+
+    // Convert object to XML
+    function objToXml(obj, rootName = 'root', indent = '') {
+      const indentStr = getIndentString();
+
+      if (obj === null || obj === undefined) {
+        return `${indent}<${rootName}/>\n`;
+      }
+
+      if (typeof obj !== 'object') {
+        return `${indent}<${rootName}>${escapeXml(String(obj))}</${rootName}>\n`;
+      }
+
+      if (Array.isArray(obj)) {
+        return obj.map(item => objToXml(item, rootName, indent)).join('');
+      }
+
+      let xml = `${indent}<${rootName}`;
+      let content = '';
+      let hasChildren = false;
+
+      for (const [key, value] of Object.entries(obj)) {
+        if (key === '@attributes') {
+          for (const [attrName, attrValue] of Object.entries(value)) {
+            xml += ` ${attrName}="${escapeXml(String(attrValue))}"`;
+          }
+        } else if (key === '#text') {
+          content += escapeXml(String(value));
+        } else {
+          hasChildren = true;
+          content += objToXml(value, key, indent + indentStr);
+        }
+      }
+
+      if (!content && !hasChildren) {
+        return xml + '/>\n';
+      }
+
+      xml += '>';
+      if (hasChildren) {
+        xml += '\n' + content + indent;
+      } else {
+        xml += content;
+      }
+      xml += `</${rootName}>\n`;
+
+      return xml;
+    }
+
+    function escapeXml(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&apos;');
+    }
+
+    // Convert object to Markdown
+    function objToMarkdown(obj, depth = 0) {
+      if (obj === null) return 'null\n';
+      if (typeof obj !== 'object') return String(obj) + '\n';
+
+      let md = '';
+      const prefix = '  '.repeat(depth);
+
+      if (Array.isArray(obj)) {
+        // Check if it's an array of objects (can be a table)
+        if (obj.length > 0 && typeof obj[0] === 'object' && !Array.isArray(obj[0])) {
+          const keys = [...new Set(obj.flatMap(item => Object.keys(item || {})))];
+          if (keys.length > 0) {
+            // Create table
+            md += '| ' + keys.join(' | ') + ' |\n';
+            md += '| ' + keys.map(() => '---').join(' | ') + ' |\n';
+            for (const item of obj) {
+              const row = keys.map(key => {
+                const val = item && item[key];
+                if (val === null || val === undefined) return '';
+                if (typeof val === 'object') return JSON.stringify(val);
+                return String(val);
+              });
+              md += '| ' + row.join(' | ') + ' |\n';
+            }
+            return md;
+          }
+        }
+        // Simple list
+        for (const item of obj) {
+          if (typeof item === 'object') {
+            md += prefix + '- \n' + objToMarkdown(item, depth + 1);
+          } else {
+            md += prefix + '- ' + item + '\n';
+          }
+        }
+      } else {
+        for (const [key, value] of Object.entries(obj)) {
+          if (typeof value === 'object' && value !== null) {
+            md += prefix + `**${key}**:\n` + objToMarkdown(value, depth + 1);
+          } else {
+            md += prefix + `**${key}**: ${value}\n`;
+          }
+        }
+      }
+
+      return md;
+    }
+
+    // Count elements
+    function countElements(obj) {
+      let keys = 0, values = 0, arrays = 0, objects = 0;
 
       function count(item) {
         if (Array.isArray(item)) {
@@ -140,85 +404,116 @@
       return { keys, values, arrays, objects };
     }
 
-    function formatJson() {
+    // Format action
+    function formatData() {
       hideError();
-      const input = jsonInput.value.trim();
-
-      if (!input) {
-        showError('JSONを入力してください');
-        return;
-      }
+      const input = dataInput.value.trim();
 
       try {
-        const parsed = JSON.parse(input);
+        parsedData = parseInput(input);
         const indent = getIndent();
-        const formatted = JSON.stringify(parsed, null, indent);
+        const formatted = JSON.stringify(parsedData, null, indent);
 
-        lastFormattedJson = formatted;
-        jsonOutput.innerHTML = syntaxHighlight(formatted);
+        lastOutput = formatted;
+        dataOutput.innerHTML = syntaxHighlight(formatted);
 
-        const stats = countJsonElements(parsed);
-        jsonStats.textContent = `キー: ${stats.keys} / 値: ${stats.values} / 配列: ${stats.arrays} / オブジェクト: ${stats.objects}`;
+        const stats = countElements(parsedData);
+        dataStats.textContent = `キー: ${stats.keys} / 値: ${stats.values} / 配列: ${stats.arrays} / オブジェクト: ${stats.objects}`;
 
         resultSection.classList.remove('hidden');
       } catch (e) {
-        showError(`JSONパースエラー: ${e.message}`);
+        showError(`パースエラー: ${e.message}`);
       }
     }
 
-    function minifyJson() {
+    // Minify action
+    function minifyData() {
       hideError();
-      const input = jsonInput.value.trim();
-
-      if (!input) {
-        showError('JSONを入力してください');
-        return;
-      }
+      const input = dataInput.value.trim();
 
       try {
-        const parsed = JSON.parse(input);
-        const minified = JSON.stringify(parsed);
+        parsedData = parseInput(input);
+        const minified = JSON.stringify(parsedData);
 
-        lastFormattedJson = minified;
-        jsonOutput.innerHTML = syntaxHighlight(minified);
+        lastOutput = minified;
+        dataOutput.innerHTML = syntaxHighlight(minified);
 
         const originalSize = new Blob([input]).size;
         const minifiedSize = new Blob([minified]).size;
         const saved = originalSize - minifiedSize;
-        const percent = ((saved / originalSize) * 100).toFixed(1);
+        const percent = originalSize > 0 ? ((saved / originalSize) * 100).toFixed(1) : 0;
 
-        jsonStats.textContent = `元: ${originalSize} bytes → 圧縮後: ${minifiedSize} bytes (${saved} bytes / ${percent}% 削減)`;
+        dataStats.textContent = `元: ${originalSize} bytes → 圧縮後: ${minifiedSize} bytes (${saved} bytes / ${percent}% 削減)`;
 
         resultSection.classList.remove('hidden');
       } catch (e) {
-        showError(`JSONパースエラー: ${e.message}`);
+        showError(`パースエラー: ${e.message}`);
       }
     }
 
-    function validateJson() {
+    // Validate action
+    function validateData() {
       hideError();
-      const input = jsonInput.value.trim();
-
-      if (!input) {
-        showError('JSONを入力してください');
-        return;
-      }
+      const input = dataInput.value.trim();
 
       try {
-        const parsed = JSON.parse(input);
-        const stats = countJsonElements(parsed);
+        parsedData = parseInput(input);
+        const stats = countElements(parsedData);
 
         resultSection.classList.remove('hidden');
-        jsonOutput.innerHTML = '<span style="color: #28a745;">✓ 有効なJSONです</span>';
-        jsonStats.textContent = `キー: ${stats.keys} / 値: ${stats.values} / 配列: ${stats.arrays} / オブジェクト: ${stats.objects}`;
-        lastFormattedJson = '';
+        dataOutput.innerHTML = '<span style="color: #28a745;">✓ 有効なデータです</span>';
+        dataStats.textContent = `キー: ${stats.keys} / 値: ${stats.values} / 配列: ${stats.arrays} / オブジェクト: ${stats.objects}`;
+        lastOutput = '';
       } catch (e) {
-        showError(`無効なJSON: ${e.message}`);
+        showError(`無効なデータ: ${e.message}`);
       }
     }
 
+    // Convert to JSON
+    function convertToJson() {
+      if (!parsedData) return;
+      const indent = getIndent();
+      lastOutput = JSON.stringify(parsedData, null, indent);
+      dataOutput.innerHTML = syntaxHighlight(lastOutput);
+      dataStats.textContent = 'JSON形式で出力';
+    }
+
+    // Convert to YAML
+    function convertToYaml() {
+      if (!parsedData) return;
+      const indent = getIndent();
+      const indentNum = typeof indent === 'number' ? indent : 2;
+      lastOutput = jsyaml.dump(parsedData, { indent: indentNum, lineWidth: -1 });
+      dataOutput.innerHTML = `<span style="color: #d4d4d4;">${escapeHtml(lastOutput)}</span>`;
+      dataStats.textContent = 'YAML形式で出力';
+    }
+
+    // Convert to XML
+    function convertToXml() {
+      if (!parsedData) return;
+      lastOutput = '<?xml version="1.0" encoding="UTF-8"?>\n' + objToXml(parsedData);
+      dataOutput.innerHTML = `<span style="color: #d4d4d4;">${escapeHtml(lastOutput)}</span>`;
+      dataStats.textContent = 'XML形式で出力';
+    }
+
+    // Convert to Markdown
+    function convertToMarkdown() {
+      if (!parsedData) return;
+      lastOutput = objToMarkdown(parsedData);
+      dataOutput.innerHTML = `<span style="color: #d4d4d4;">${escapeHtml(lastOutput)}</span>`;
+      dataStats.textContent = 'Markdown形式で出力';
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    // Copy to clipboard
     async function copyToClipboard() {
-      const textToCopy = lastFormattedJson || jsonInput.value;
+      const textToCopy = lastOutput || dataInput.value;
 
       if (!textToCopy) {
         alert('コピーするテキストがありません');
@@ -237,32 +532,39 @@
       }
     }
 
-    formatBtn.addEventListener('click', formatJson);
-    minifyBtn.addEventListener('click', minifyJson);
-    validateBtn.addEventListener('click', validateJson);
+    // Event listeners
+    formatBtn.addEventListener('click', formatData);
+    minifyBtn.addEventListener('click', minifyData);
+    validateBtn.addEventListener('click', validateData);
     copyBtn.addEventListener('click', copyToClipboard);
 
+    toJsonBtn.addEventListener('click', convertToJson);
+    toYamlBtn.addEventListener('click', convertToYaml);
+    toXmlBtn.addEventListener('click', convertToXml);
+    toMarkdownBtn.addEventListener('click', convertToMarkdown);
+
     clearBtn.addEventListener('click', () => {
-      jsonInput.value = '';
+      dataInput.value = '';
       hideError();
       resultSection.classList.add('hidden');
-      lastFormattedJson = '';
+      parsedData = null;
+      lastOutput = '';
     });
 
-    // Auto-format on paste (optional - with larger JSON)
-    jsonInput.addEventListener('paste', () => {
+    // Auto-format on paste
+    dataInput.addEventListener('paste', () => {
       setTimeout(() => {
-        if (jsonInput.value.trim().length > 0) {
-          formatJson();
+        if (dataInput.value.trim().length > 0) {
+          formatData();
         }
       }, 100);
     });
 
     // Keyboard shortcut: Ctrl+Enter to format
-    jsonInput.addEventListener('keydown', (e) => {
+    dataInput.addEventListener('keydown', (e) => {
       if (e.ctrlKey && e.key === 'Enter') {
         e.preventDefault();
-        formatJson();
+        formatData();
       }
     });
   </script>
